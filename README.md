@@ -18,9 +18,9 @@ Available addons
 ----------------
 addon | version | maintainers | summary
 --- | --- | --- | ---
-[ssi_loan](ssi_loan/) | 14.0.1.13.1 |  | Loan
-[ssi_loan_documenso_signing](ssi_loan_documenso_signing/) | 14.0.1.0.1 |  | Loan - Documenso Signing Integration
-[ssi_loan_operating_unit](ssi_loan_operating_unit/) | 14.0.1.0.5 |  | Loan + Operating Unit
+[ssi_loan](ssi_loan/) | 14.0.1.13.2 |  | Loan
+[ssi_loan_documenso_signing](ssi_loan_documenso_signing/) | 14.0.1.0.2 |  | Loan - Documenso Signing Integration
+[ssi_loan_operating_unit](ssi_loan_operating_unit/) | 14.0.1.0.6 |  | Loan + Operating Unit
 
 [//]: # (end addons)
 
