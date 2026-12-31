@@ -1131,6 +1131,12 @@ msgid "Loan Types"
 msgstr ""
 
 #. module: ssi_loan
+#: code:addons/ssi_loan/models/loan_mixin.py:0
+#, python-format
+msgid "Loan amount (%s) cannot exceed the maximum total loan (%s)."
+msgstr ""
+
+#. module: ssi_loan
 #: model:ir.actions.act_window,name:ssi_loan.loan_in_action
 #: model:ir.ui.menu,name:ssi_loan.loan_in_menu
 msgid "Loans In"
@@ -1827,6 +1833,12 @@ msgid "Total Principle Amount"
 msgstr ""
 
 #. module: ssi_loan
+#: code:addons/ssi_loan/models/loan_mixin.py:0
+#, python-format
+msgid "Total principal amount (%s) different with loan amount (%s)."
+msgstr ""
+
+#. module: ssi_loan
 #: model:ir.model.fields,field_description:ssi_loan.field_loan_in__currency_id
 #: model:ir.model.fields,field_description:ssi_loan.field_loan_mixin__currency_id
 #: model:ir.model.fields,field_description:ssi_loan.field_loan_out__currency_id
@@ -2014,4 +2026,34 @@ msgid ""
 "* 'draft' is the only base state provided by this mixin.\n"
 "* Other states (e.g. confirmed, done, cancel) are added by derivative mixin\n"
 "  modules (such as confirm/done/cancel mixins) via 'selection_add'."
+msgstr ""
+
+#. module: ssi_loan
+#: code:addons/ssi_loan/models/loan_mixin.py:0
+#, python-format
+msgid ""
+"You cannot cancel loan with paid principle or interest.\n"
+"\n"
+"        Cancel all principle or interest payment\n"
+"            "
+msgstr ""
+
+#. module: ssi_loan
+#: code:addons/ssi_loan/models/loan_mixin.py:0
+#, python-format
+msgid ""
+"You cannot cancel loan with realized interest.\n"
+"\n"
+"        Unrealized all interest first\n"
+"            "
+msgstr ""
+
+#. module: ssi_loan
+#: code:addons/ssi_loan/models/loan_mixin.py:0
+#, python-format
+msgid ""
+"You cannot cancel realized loan\n"
+"\n"
+"        Cancel loan realization entry\n"
+"            "
 msgstr ""
