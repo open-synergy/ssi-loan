@@ -1,6 +1,6 @@
 # Realize Interest — Loan In
 
-> **Module:** ssi_loan
+> **Module:** `ssi_loan`
 >
 > **Model:** `loan.in`
 >

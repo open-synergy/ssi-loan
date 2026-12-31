@@ -1,6 +1,6 @@
 # Activate Loan Additional Item
 
-> **Module:** ssi_loan
+> **Module:** `ssi_loan`
 >
 > **Model:** `loan.additional_item`
 >
@@ -23,7 +23,6 @@
 2. Enable the **Archived** filter in the search bar.
 3. Select one or more records to reactivate (check the checkbox).
 4. Click **Action** > **Unarchive**.
-5. Click **OK** to confirm.
 
 ## Post-Condition
 

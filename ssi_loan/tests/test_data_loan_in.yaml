@@ -1046,3 +1046,208 @@ scenarios:
           - ["ref", "=", "REC: loan_in_cancel.name"]
         save_as: "cancel_move_search_in"
         expect_count: 0
+
+  - name: "Loan In - limits follow the type without the form"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan In Partner"
+
+      - step: "Create loan.in"
+        action: "create"
+        model: "loan.in"
+        save_as: "loan_limit"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_flat_in.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 3000.0
+          interest: 3.0
+          manual_loan_period: 6
+          first_payment_date: "2024-02-01"
+          user_id: "REC: admin_user.id"
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_limit"
+        asserts:
+          maximum_loan_amount:
+            type: "value"
+            expected: 6000.0
+          maximum_installment_period:
+            type: "value"
+            expected: 12
+
+      - step: "Compute payment schedules"
+        action: "call"
+        target: "loan_limit"
+        method: "action_compute_payment"
+        as_user: "base.user_admin"
+
+      - step: "Confirm the loan"
+        action: "call"
+        target: "loan_limit"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        context:
+          bypass_policy_check: true
+        asserts:
+          state:
+            type: "value"
+            expected: "confirm"
+
+  - name: "Loan In - explicit limit is replaced, type change updates it"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan In Partner"
+
+      - step: "Create loan.in"
+        action: "create"
+        model: "loan.in"
+        save_as: "loan_limit"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_flat_in.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 3000.0
+          interest: 3.0
+          manual_loan_period: 6
+          first_payment_date: "2024-02-01"
+          maximum_loan_amount: 99999.0
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_limit"
+        asserts:
+          maximum_loan_amount:
+            type: "value"
+            expected: 6000.0
+
+      - step: "Create a second loan type with other limits"
+        action: "create"
+        model: "loan.type"
+        save_as: "loan_type_second"
+        values:
+          name: "Test Second Loan In"
+          code: "/"
+          direction: "in"
+          currency_id: "REF: base.USD"
+          maximum_loan_amount: 9000.0
+          maximum_installment_period: 24
+
+      - step: "Change the loan type"
+        action: "write"
+        target: "loan_limit"
+        values:
+          type_id: "REC: loan_type_second.id"
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_limit"
+        asserts:
+          maximum_loan_amount:
+            type: "value"
+            expected: 9000.0
+          maximum_installment_period:
+            type: "value"
+            expected: 24
+
+  - name: "Loan In - amount above the computed limit is rejected"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan In Partner"
+
+      - step: "Create loan.in"
+        action: "create"
+        model: "loan.in"
+        save_as: "loan_limit"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_flat_in.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 7200.0
+          interest: 3.0
+          manual_loan_period: 6
+          first_payment_date: "2024-02-01"
+          user_id: "REC: admin_user.id"
+
+      - step: "Compute payment schedules"
+        action: "call"
+        target: "loan_limit"
+        method: "action_compute_payment"
+        as_user: "base.user_admin"
+
+      - step: "Confirm above the computed maximum is rejected"
+        action: "call"
+        target: "loan_limit"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        context:
+          bypass_policy_check: true
+        expect_error:
+          type: "ValidationError"
+          message_contains: "maximum total loan (6,000.00)"
+
+  - name: "Loan In - flat principal lines add up to the loan amount"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan In Partner"
+
+      - step: "Create loan.in"
+        action: "create"
+        model: "loan.in"
+        save_as: "loan_round"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_flat_in.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 1000.0
+          interest: 3.0
+          manual_loan_period: 3
+          first_payment_date: "2024-02-01"
+          user_id: "REC: admin_user.id"
+
+      - step: "Compute payment schedules"
+        action: "call"
+        target: "loan_round"
+        method: "action_compute_payment"
+        as_user: "base.user_admin"
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_round"
+        asserts:
+          total_principle_amount:
+            type: "value"
+            expected: 1000.0
+
+      - step: "Confirm the loan"
+        action: "call"
+        target: "loan_round"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        context:
+          bypass_policy_check: true
+        asserts:
+          state:
+            type: "value"
+            expected: "confirm"

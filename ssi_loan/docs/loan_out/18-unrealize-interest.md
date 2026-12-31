@@ -1,6 +1,6 @@
 # Unrealize Interest — Loan Out
 
-> **Module:** ssi_loan
+> **Module:** `ssi_loan`
 >
 > **Model:** `loan.out`
 >

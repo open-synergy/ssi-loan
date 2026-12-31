@@ -187,33 +187,21 @@
                                     </group>
                                 </page>
                                 <page name="additional_item" string="Additional Items">
+                                    <field name="additional_item_ids" nolabel="1">
+                                        <tree editable="top">
+                                            <field name="sequence" widget="handle" />
+                                            <field name="currency_id" invisible="1" />
+                                            <field name="additional_item_id" />
+                                            <field name="amount" />
+                                            <field name="journal_id" />
+                                            <field name="reconcilliation_account_id" />
+                                            <field
+                                                    name="contra_reconcilliation_account_id"
+                                                />
+                                            <field name="state" />
+                                        </tree>
+                                    </field>
                                     <group name="additional_item_1" colspan="4" col="2">
-                                        <field
-                                                name="additional_item_ids"
-                                                colspan="2"
-                                                nolabel="1"
-                                            >
-                                            <tree editable="top">
-                                                <field
-                                                        name="sequence"
-                                                        widget="handle"
-                                                    />
-                                                <field
-                                                        name="currency_id"
-                                                        invisible="1"
-                                                    />
-                                                <field name="additional_item_id" />
-                                                <field name="amount" />
-                                                <field name="journal_id" />
-                                                <field
-                                                        name="reconcilliation_account_id"
-                                                    />
-                                                <field
-                                                        name="contra_reconcilliation_account_id"
-                                                    />
-                                                <field name="state" />
-                                            </tree>
-                                        </field>
                                         <field name="additional_amount" />
                                     </group>
                                 </page>
