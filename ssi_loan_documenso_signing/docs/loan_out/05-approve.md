@@ -1,6 +1,6 @@
 # Approve Loan Out
 
-> **Module:** ssi_loan_documenso_signing
+> **Module:** `ssi_loan_documenso_signing`
 >
 > **Extends:** ssi_loan — model `loan.out`, aksi `05-approve`
 
