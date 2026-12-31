@@ -5,6 +5,7 @@
 from dateutil import relativedelta
 
 from odoo import api, fields, models
+from odoo.tools import float_is_zero
 
 
 class LoanType(models.Model):
@@ -269,7 +270,9 @@ class LoanType(models.Model):
         each installment's interest is charged on the remaining
         balance and the principal share is the remainder of the
         fixed installment, so principal grows and interest shrinks
-        as the loan is paid down.
+        as the loan is paid down. With a zero ``interest`` the annuity
+        formula is undefined, so the call is delegated to
+        ``_compute_flat``.
 
         :param loan_amount: principal amount to be scheduled
         :param interest: annual interest rate, in percent
@@ -279,6 +282,8 @@ class LoanType(models.Model):
             ``schedule_date``, ``principle_amount`` and
             ``interest_amount``
         """
+        if float_is_zero(interest, precision_digits=10):
+            return self._compute_flat(loan_amount, interest, period, first_payment_date)
         result = []
         interest_decimal = interest / 100.00
         total_principle_amount = 0.0

@@ -473,23 +473,13 @@ odoo.define("ssi_loan.loan_type_tour", function (require) {
                 },
             },
 
-            // ── Flow 5 — Click OK to confirm.
-            // Odoo 14.0 core wraps ONLY "Archive" in Dialog.confirm
-            // (list_controller.js _getActionMenuItems); "Unarchive"
-            // calls _toggleArchiveState(false) directly with no dialog
-            // at all. There is therefore no OK step to click here; the
-            // IK's Flow 5 does not apply to this specific action in
-            // this Odoo series (same verified deviation as
-            // ssi_school's school_grade_type_tour.js, tour
-            // ssi_school_school_grade_type_activate).
-            //
-            // Gate required (patterns.md §P): without it, the next step
-            // (removing the Archived filter facet) races the still
-            // in-flight action_unarchive RPC. The row is guaranteed
-            // present in the Archived-filtered list before the button
-            // is clicked, so once unarchive lands and the list
-            // reloads, this row is guaranteed to leave it -- a valid
-            // gate.
+            // ── After Flow 4 — gate: Unarchive completes
+            // Unarchive raises no confirmation dialog in 14.0, so there is
+            // nothing to click here. The gate is required (patterns.md §P):
+            // without it, the next step (removing the Archived filter facet)
+            // races the still in-flight action_unarchive RPC. The row is
+            // present in the Archived-filtered list before the button is
+            // clicked, so it leaving the list is a valid gate.
             {
                 content: "Unarchive completes (row leaves the Archived list)",
                 trigger:

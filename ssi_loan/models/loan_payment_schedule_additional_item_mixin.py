@@ -4,6 +4,7 @@
 
 
 from odoo import api, fields, models
+from odoo.osv import expression
 
 
 class LoanPaymentScheduleAdditionalItemMixin(models.AbstractModel):
@@ -75,6 +76,58 @@ class LoanPaymentScheduleAdditionalItemMixin(models.AbstractModel):
         store=True,
         ondelete="restrict",
     )
+
+    def name_get(self):
+        """Display an additional item as its schedule and item name.
+
+        Empty parts are left out.
+
+        :return: list of ``(id, name)`` tuples
+        """
+        result = []
+        for record in self:
+            parts = [
+                record.schedule_id.display_name if record.schedule_id else False,
+                record.additional_item_id.name,
+            ]
+            name = " - ".join(part for part in parts if part)
+            result.append((record.id, name))
+        return result
+
+    @api.model
+    def _name_search(
+        self, name, args=None, operator="ilike", limit=100, name_get_uid=None
+    ):
+        """Search additional items by loan number or item name.
+
+        The model has no ``name`` field, so the core search would not
+        filter anything.
+
+        :param name: text typed by the user
+        :param args: extra search domain
+        :param operator: comparison operator
+        :param limit: maximum number of ids
+        :param name_get_uid: user used for access rights
+        :return: ids of the matching records
+        """
+        if not name or operator in expression.NEGATIVE_TERM_OPERATORS:
+            return super()._name_search(
+                name,
+                args=args,
+                operator=operator,
+                limit=limit,
+                name_get_uid=name_get_uid,
+            )
+        domain = [
+            "|",
+            ("schedule_id.loan_id.name", operator, name),
+            ("additional_item_id.name", operator, name),
+        ]
+        return self._search(
+            expression.AND([domain, args or []]),
+            limit=limit,
+            access_rights_uid=name_get_uid,
+        )
 
     @api.depends(
         "move_line_id",

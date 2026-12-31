@@ -5,6 +5,7 @@
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.osv import expression
 
 
 class LoanPaymentScheduleMixin(models.AbstractModel):
@@ -18,6 +19,51 @@ class LoanPaymentScheduleMixin(models.AbstractModel):
 
     _name = "loan.payment_schedule_mixin"
     _description = "Loan Payment Schedule Mixin"
+
+    def name_get(self):
+        """Display a schedule line as its loan number and due date.
+
+        :return: list of ``(id, name)`` tuples
+        """
+        result = []
+        for record in self:
+            name = "%s - %s" % (
+                record.loan_id.name or "/",
+                fields.Date.to_string(record.schedule_date),
+            )
+            result.append((record.id, name))
+        return result
+
+    @api.model
+    def _name_search(
+        self, name, args=None, operator="ilike", limit=100, name_get_uid=None
+    ):
+        """Search schedule lines by the number of their loan.
+
+        The model has no ``name`` field, so the core search would not
+        filter anything.
+
+        :param name: text typed by the user
+        :param args: extra search domain
+        :param operator: comparison operator
+        :param limit: maximum number of ids
+        :param name_get_uid: user used for access rights
+        :return: ids of the matching records
+        """
+        if not name or operator in expression.NEGATIVE_TERM_OPERATORS:
+            return super()._name_search(
+                name,
+                args=args,
+                operator=operator,
+                limit=limit,
+                name_get_uid=name_get_uid,
+            )
+        domain = [("loan_id.name", operator, name)]
+        return self._search(
+            expression.AND([domain, args or []]),
+            limit=limit,
+            access_rights_uid=name_get_uid,
+        )
 
     @api.depends("principle_amount", "interest_amount", "additional_amount")
     def _compute_installment(self):

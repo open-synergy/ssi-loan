@@ -1,6 +1,6 @@
 # Edit Loan Additional Item
 
-> **Module:** ssi_loan
+> **Module:** `ssi_loan`
 >
 > **Model:** `loan.additional_item`
 >

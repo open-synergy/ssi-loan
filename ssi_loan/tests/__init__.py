@@ -12,3 +12,6 @@ from . import test_ui_loan_additional_item
 from . import test_ui_loan_out
 from . import test_ui_loan_in
 from . import test_loan_security
+from . import test_loan_computation
+from . import test_loan_migration
+from . import test_loan_display_name

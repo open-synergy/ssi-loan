@@ -185,6 +185,9 @@ class LoanMixin(models.AbstractModel):
     )
     maximum_loan_amount = fields.Float(
         string="Maximum Loan Amount",
+        compute="_compute_maximum_loan_amount",
+        store=True,
+        compute_sudo=True,
         readonly=True,
         copy=False,
     )
@@ -200,6 +203,9 @@ class LoanMixin(models.AbstractModel):
     )
     maximum_installment_period = fields.Integer(
         string="Maximum Installment Period",
+        compute="_compute_maximum_installment_period",
+        store=True,
+        compute_sudo=True,
         readonly=True,
         copy=False,
     )
@@ -400,17 +406,44 @@ class LoanMixin(models.AbstractModel):
         res += policy_field
         return res
 
-    @api.onchange("type_id")
-    def onchange_maximum_loan_amount(self):
-        self.maximum_loan_amount = 0.0
-        if self.type_id:
-            self.maximum_loan_amount = self.type_id.maximum_loan_amount
+    @api.depends(
+        "type_id",
+        "company_id",
+    )
+    def _compute_maximum_loan_amount(self):
+        """Snapshot the loan type's maximum amount for the company.
 
-    @api.onchange("type_id")
-    def onchange_maximum_installment_period(self):
-        self.maximum_installment_period = 0.0
-        if self.type_id:
-            self.maximum_installment_period = self.type_id.maximum_installment_period
+        The value is read in the context of ``company_id`` because the
+        source field is company dependent. It deliberately does not
+        depend on ``type_id.maximum_loan_amount``: the figure is a
+        snapshot taken when the type is selected.
+
+        :return: nothing; assigns ``maximum_loan_amount``
+        """
+        for record in self:
+            result = 0.0
+            if record.type_id:
+                loan_type = record.type_id.with_company(record.company_id)
+                result = loan_type.maximum_loan_amount
+            record.maximum_loan_amount = result
+
+    @api.depends(
+        "type_id",
+        "company_id",
+    )
+    def _compute_maximum_installment_period(self):
+        """Snapshot the loan type's maximum period for the company.
+
+        Same snapshot rule as ``_compute_maximum_loan_amount``.
+
+        :return: nothing; assigns ``maximum_installment_period``
+        """
+        for record in self:
+            result = 0
+            if record.type_id:
+                loan_type = record.type_id.with_company(record.company_id)
+                result = loan_type.maximum_installment_period
+            record.maximum_installment_period = result
 
     @api.onchange("type_id")
     def onchange_interest(self):
@@ -444,7 +477,10 @@ class LoanMixin(models.AbstractModel):
         Deletes any existing schedule lines, then asks
         ``loan.type._compute_interest`` for the principal/interest
         breakdown per installment period and creates one
-        ``payment_schedule_ids`` record per period.
+        ``payment_schedule_ids`` record per period. Principal amounts
+        are rounded to the loan currency and the last line absorbs the
+        rounding difference, so the lines always add up to
+        ``loan_amount``.
         """
         self.ensure_one()
         schedule_object_name = self.payment_schedule_ids._name
@@ -462,8 +498,14 @@ class LoanMixin(models.AbstractModel):
             self.type_id.interest_method,
         )
 
-        for payment_data in payment_datas:
-            payment_data.update({"loan_id": self.id})
+        rounded_total = 0.0
+        for index, payment_data in enumerate(payment_datas, start=1):
+            if index < len(payment_datas):
+                amount = self.currency_id.round(payment_data["principle_amount"])
+                rounded_total += amount
+            else:
+                amount = self.currency_id.round(self.loan_amount - rounded_total)
+            payment_data.update({"loan_id": self.id, "principle_amount": amount})
             obj_payment.create(payment_data)
 
     def _create_realization_move(self):
@@ -741,12 +783,14 @@ class LoanMixin(models.AbstractModel):
         )
 
         if len(schedules) > 0:
-            error_msg = """You cannot cancel loan with realized interest.
+            error_msg = _(
+                """You cannot cancel loan with realized interest.
 
         Unrealized all interest first
             """
+            )
             result = False
-            raise ValidationError(_(error_msg))
+            raise ValidationError(error_msg)
 
         return result
 
@@ -767,12 +811,14 @@ class LoanMixin(models.AbstractModel):
         )
 
         if len(schedules) > 0:
-            error_msg = """You cannot cancel loan with paid principle or interest.
+            error_msg = _(
+                """You cannot cancel loan with paid principle or interest.
 
         Cancel all principle or interest payment
             """
+            )
             result = False
-            raise ValidationError(_(error_msg))
+            raise ValidationError(error_msg)
 
         return result
 
@@ -786,12 +832,14 @@ class LoanMixin(models.AbstractModel):
 
         result = True
         if self.realized:
-            error_msg = """You cannot cancel realized loan
+            error_msg = _(
+                """You cannot cancel realized loan
 
         Cancel loan realization entry
             """
+            )
             result = False
-            raise ValidationError(_(error_msg))
+            raise ValidationError(error_msg)
 
         return result
 
@@ -827,15 +875,18 @@ class LoanMixin(models.AbstractModel):
             not equal ``loan_amount``
         """
         self.ensure_one()
-        if self.total_principle_amount != self.loan_amount:
+        if (
+            self.currency_id.compare_amounts(
+                self.total_principle_amount, self.loan_amount
+            )
+            != 0
+        ):
             total_principle_amount = "{:0,.2f}".format(self.total_principle_amount)
             loan_amount = "{:0,.2f}".format(self.loan_amount)
-            raise ValidationError(
-                _(
-                    f"Total principal amount ({total_principle_amount}) "
-                    f"different with loan amount ({loan_amount})."
-                )
-            )
+            error_msg = _(
+                "Total principal amount (%s) different with loan amount (%s)."
+            ) % (total_principle_amount, loan_amount)
+            raise ValidationError(error_msg)
 
     @ssi_decorator.pre_confirm_check()
     def _check_maximum_loan(self):
@@ -851,9 +902,7 @@ class LoanMixin(models.AbstractModel):
         if self.loan_amount > self.maximum_loan_amount:
             loan_amount = "{:0,.2f}".format(self.loan_amount)
             maximum_loan_amount = "{:0,.2f}".format(self.maximum_loan_amount)
-            raise ValidationError(
-                _(
-                    f"Loan amount ({loan_amount}) "
-                    f"cannot exceed the maximum total loan ({maximum_loan_amount})."
-                )
-            )
+            error_msg = _(
+                "Loan amount (%s) cannot exceed the maximum total loan (%s)."
+            ) % (loan_amount, maximum_loan_amount)
+            raise ValidationError(error_msg)

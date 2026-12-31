@@ -1092,3 +1092,413 @@ scenarios:
           - ["ref", "=", "REC: loan_out_cancel.name"]
         save_as: "cancel_move_search_out"
         expect_count: 0
+
+  - name: "Loan Out - limits follow the type without the form"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan Out Partner"
+
+      - step: "Create loan.out"
+        action: "create"
+        model: "loan.out"
+        save_as: "loan_limit"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_flat_out.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 3000.0
+          interest: 3.0
+          manual_loan_period: 6
+          first_payment_date: "2024-02-01"
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_limit"
+        asserts:
+          maximum_loan_amount:
+            type: "value"
+            expected: 6000.0
+          maximum_installment_period:
+            type: "value"
+            expected: 12
+
+      - step: "Compute payment schedules"
+        action: "call"
+        target: "loan_limit"
+        method: "action_compute_payment"
+        as_user: "base.user_admin"
+
+      - step: "Confirm the loan"
+        action: "call"
+        target: "loan_limit"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        context:
+          bypass_policy_check: true
+        asserts:
+          state:
+            type: "value"
+            expected: "confirm"
+
+  - name: "Loan Out - explicit limit is replaced, type change updates it"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan Out Partner"
+
+      - step: "Create loan.out"
+        action: "create"
+        model: "loan.out"
+        save_as: "loan_limit"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_flat_out.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 3000.0
+          interest: 3.0
+          manual_loan_period: 6
+          first_payment_date: "2024-02-01"
+          maximum_loan_amount: 99999.0
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_limit"
+        asserts:
+          maximum_loan_amount:
+            type: "value"
+            expected: 6000.0
+
+      - step: "Create a second loan type with other limits"
+        action: "create"
+        model: "loan.type"
+        save_as: "loan_type_second"
+        values:
+          name: "Test Second Loan Out"
+          code: "/"
+          direction: "out"
+          currency_id: "REF: base.USD"
+          maximum_loan_amount: 9000.0
+          maximum_installment_period: 24
+
+      - step: "Change the loan type"
+        action: "write"
+        target: "loan_limit"
+        values:
+          type_id: "REC: loan_type_second.id"
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_limit"
+        asserts:
+          maximum_loan_amount:
+            type: "value"
+            expected: 9000.0
+          maximum_installment_period:
+            type: "value"
+            expected: 24
+
+  - name: "Loan Out - amount above the computed limit is rejected"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan Out Partner"
+
+      - step: "Create loan.out"
+        action: "create"
+        model: "loan.out"
+        save_as: "loan_limit"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_flat_out.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 7200.0
+          interest: 3.0
+          manual_loan_period: 6
+          first_payment_date: "2024-02-01"
+
+      - step: "Compute payment schedules"
+        action: "call"
+        target: "loan_limit"
+        method: "action_compute_payment"
+        as_user: "base.user_admin"
+
+      - step: "Confirm above the computed maximum is rejected"
+        action: "call"
+        target: "loan_limit"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        context:
+          bypass_policy_check: true
+        expect_error:
+          type: "ValidationError"
+          message_contains: "maximum total loan (6,000.00)"
+
+  - name: "Loan Out IDR - IDR rounding remainder is absorbed by the last line"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan Out IDR Partner"
+
+      - step: "Get IDR currency"
+        action: "ref"
+        xml_id: "base.IDR"
+        save_as: "currency_idr"
+
+      - step: "Activate IDR currency"
+        action: "write"
+        target: "currency_idr"
+        values:
+          active: true
+
+      - step: "Create flat IDR loan type without interest"
+        action: "create"
+        model: "loan.type"
+        save_as: "loan_type_idr"
+        values:
+          name: "Test Flat IDR Loan"
+          code: "/"
+          direction: "out"
+          interest_method: "flat"
+          currency_id: "REC: currency_idr.id"
+          maximum_loan_amount: 30000000.0
+          maximum_installment_period: 24
+
+      - step: "Create loan.out"
+        action: "create"
+        model: "loan.out"
+        save_as: "loan_idr"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_idr.id"
+          currency_id: "REC: currency_idr.id"
+          loan_amount: 25000000.0
+          interest: 0.0
+          manual_loan_period: 24
+          first_payment_date: "2024-02-01"
+
+      - step: "Compute payment schedules"
+        action: "call"
+        target: "loan_idr"
+        method: "action_compute_payment"
+        as_user: "base.user_admin"
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_idr"
+        asserts:
+          total_principle_amount:
+            type: "value"
+            expected: 25000000.0
+
+      - step: "Confirm the loan"
+        action: "call"
+        target: "loan_idr"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        context:
+          bypass_policy_check: true
+        asserts:
+          state:
+            type: "value"
+            expected: "confirm"
+
+  - name: "Loan Out - flat principal lines add up to the loan amount"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan Out Partner"
+
+      - step: "Create loan.out"
+        action: "create"
+        model: "loan.out"
+        save_as: "loan_round"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_flat_out.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 1000.0
+          interest: 3.0
+          manual_loan_period: 3
+          first_payment_date: "2024-02-01"
+
+      - step: "Compute payment schedules"
+        action: "call"
+        target: "loan_round"
+        method: "action_compute_payment"
+        as_user: "base.user_admin"
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_round"
+        asserts:
+          total_principle_amount:
+            type: "value"
+            expected: 1000.0
+
+      - step: "Confirm the loan"
+        action: "call"
+        target: "loan_round"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        context:
+          bypass_policy_check: true
+        asserts:
+          state:
+            type: "value"
+            expected: "confirm"
+
+  - name: "Loan Out - effective principal lines add up to the loan amount"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan Out Partner"
+
+      - step: "Create loan.out"
+        action: "create"
+        model: "loan.out"
+        save_as: "loan_round"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_effective_out.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 1000.0
+          interest: 3.0
+          manual_loan_period: 3
+          first_payment_date: "2024-02-01"
+
+      - step: "Compute payment schedules"
+        action: "call"
+        target: "loan_round"
+        method: "action_compute_payment"
+        as_user: "base.user_admin"
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_round"
+        asserts:
+          total_principle_amount:
+            type: "value"
+            expected: 1000.0
+
+      - step: "Confirm the loan"
+        action: "call"
+        target: "loan_round"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        context:
+          bypass_policy_check: true
+        asserts:
+          state:
+            type: "value"
+            expected: "confirm"
+
+  - name: "Loan Out - anuity principal lines add up to the loan amount"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan Out Partner"
+
+      - step: "Create loan.out"
+        action: "create"
+        model: "loan.out"
+        save_as: "loan_round"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_anuity_out.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 1000.0
+          interest: 3.0
+          manual_loan_period: 3
+          first_payment_date: "2024-02-01"
+
+      - step: "Compute payment schedules"
+        action: "call"
+        target: "loan_round"
+        method: "action_compute_payment"
+        as_user: "base.user_admin"
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_round"
+        asserts:
+          total_principle_amount:
+            type: "value"
+            expected: 1000.0
+
+      - step: "Confirm the loan"
+        action: "call"
+        target: "loan_round"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        context:
+          bypass_policy_check: true
+        asserts:
+          state:
+            type: "value"
+            expected: "confirm"
+
+  - name: "Loan Out - annuity without interest builds a schedule"
+    steps:
+      - step: "Create partner"
+        action: "create"
+        model: "res.partner"
+        save_as: "partner"
+        values:
+          name: "Test Loan Out Zero Partner"
+
+      - step: "Create loan.out"
+        action: "create"
+        model: "loan.out"
+        save_as: "loan_zero"
+        values:
+          date: "2024-01-01"
+          partner_id: "REC: partner.id"
+          type_id: "REC: loan_type_anuity_out.id"
+          currency_id: "REF: base.USD"
+          loan_amount: 6000.0
+          interest: 0.0
+          manual_loan_period: 6
+          first_payment_date: "2024-02-01"
+
+      - step: "Compute payment schedules"
+        action: "call"
+        target: "loan_zero"
+        method: "action_compute_payment"
+        as_user: "base.user_admin"
+
+      - step: "Assert values"
+        action: "assert"
+        target: "loan_zero"
+        asserts:
+          total_principle_amount:
+            type: "value"
+            expected: 6000.0
