@@ -1,6 +1,6 @@
 # Create Loan Out
 
-> **Module:** ssi_loan_operating_unit
+> **Module:** `ssi_loan_operating_unit`
 >
 > **Extends:** ssi_loan — model `loan.out`, aksi `01-create`
 
