@@ -1069,6 +1069,7 @@ scenarios:
           interest: 3.0
           manual_loan_period: 6
           first_payment_date: "2024-02-01"
+          user_id: "REC: admin_user.id"
 
       - step: "Assert values"
         action: "assert"
@@ -1182,6 +1183,7 @@ scenarios:
           interest: 3.0
           manual_loan_period: 6
           first_payment_date: "2024-02-01"
+          user_id: "REC: admin_user.id"
 
       - step: "Compute payment schedules"
         action: "call"
@@ -1222,6 +1224,7 @@ scenarios:
           interest: 3.0
           manual_loan_period: 3
           first_payment_date: "2024-02-01"
+          user_id: "REC: admin_user.id"
 
       - step: "Compute payment schedules"
         action: "call"
